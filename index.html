@@ -46,6 +46,10 @@ const money=c=>hide?'R$ ••••':'R$ '+(c<0?'-':'')+(Math.abs(c)/100).toFix
 const pm=v=>{v=String(v).trim();if(!v)return NaN;return Math.round(parseFloat(v.includes(',')?v.replace(/\./g,'').replace(',','.'):v)*100)};
 const $=id=>document.getElementById(id),val=id=>$(id)?$(id).value:'';
 let S=null,ref=null,tab='home',mon=nowYM(),mode='compra',del=null,msg='',ed=null,ed2=null,rep='pag';
+let DR={};try{DR=JSON.parse(localStorage.getItem('dr')||'{}')}catch(e){}
+const svDR=()=>{try{DR._m=mode;localStorage.setItem('dr',JSON.stringify(DR))}catch(e){}};
+document.addEventListener('input',e=>{const t=e.target;if(t.id&&tab==='lan'){DR[t.id]=t.type==='checkbox'?t.checked:t.value;svDR()}});
+if(DR._m&&Object.keys(DR).length>1){mode=DR._m;tab='lan'}
 const def=()=>({accounts:[],purchases:[],fixed:[],goals:[],sims:[],salary:0,cfg:{salDay:25,salRule:'prev',invMode:'fbd',invDay:10,hor:6},v:0,incomes:[],transfers:[],fixes:[],adj:{},cats:['Mercado','Transporte','Saúde','Lazer','Roupas','Presentes','Estudos'],types:['Necessidade','Obrigação','Vontade']});
 const fval=(f,m)=>{if(f.ov&&f.ov[m]!=null)return f.ov[m];let v=f.v;(f.ch||[]).slice().sort((a,b)=>a.from<b.from?-1:1).forEach(c=>{if(c.from<=m)v=c.v});return v};
 const mp=m=>S.purchases.flatMap(p=>p.parcels.map((q,i)=>({p,q,i}))).filter(x=>x.q.m===m).concat(S.fixed.filter(f=>f.start<=m&&(!f.end||m<=f.end)).map(f=>({p:{id:f.id,desc:f.desc,method:f.method,inPix:f.inPix,cat:f.cat,type:f.type,fx:1,parcels:[0]},q:{m,v:fval(f,m),paid:!!f.paid[m],paidAt:f.paid[m]||null},i:0})));
@@ -106,7 +110,7 @@ V.gas=()=>V.mais()[0];V.cfg=()=>cfgSal()+V.mais()[2]+V.mais()[3]+'<div class="ca
 function render(){if(msg)st(msg,1);$('eye').textContent=hide?'mostrar valores':'ocultar valores';const n=$('nav');
 if(!S){return}
 if(!S.accounts.length){$('app').innerHTML=V.setup();n.innerHTML='';return}
-$('app').innerHTML=V[tab]();n.innerHTML=[['home','<i>⌂</i>Início'],['mes','<i>▤</i>Mês'],['lan','<i>＋</i>Lançar'],['con','<i>◫</i>Contas'],['gas','<i>◔</i>Gastos'],['plan','<i>◇</i>Planejar'],['cfg','<i>⚙</i>Config']].map(x=>'<button data-a="tab" data-t="'+x[0]+'"'+(tab===x[0]?' class="on"':'')+'>'+x[1]+'</button>').join('')}
+$('app').innerHTML=V[tab]();if(tab==='lan')Object.keys(DR).forEach(k=>{const el=k[0]!=='_'&&$(k);if(el){if(el.type==='checkbox')el.checked=!!DR[k];else el.value=DR[k]}});n.innerHTML=[['home','<i>⌂</i>Início'],['mes','<i>▤</i>Mês'],['lan','<i>＋</i>Lançar'],['con','<i>◫</i>Contas'],['gas','<i>◔</i>Gastos'],['plan','<i>◇</i>Planejar'],['cfg','<i>⚙</i>Config']].map(x=>'<button data-a="tab" data-t="'+x[0]+'"'+(tab===x[0]?' class="on"':'')+'>'+x[1]+'</button>').join('')}
 const A={
 eye(){hide=!hide;try{localStorage.setItem('h',hide?'1':'0')}catch(e){}render()},
 tab(d){tab=d.t;msg='';render();scrollTo(0,0)},mode(d){mode=d.k;msg='';render()},
@@ -147,12 +151,12 @@ else if(mode==='transf'){if(val('fr')===val('to')){msg='Escolha contas diferente
 else{const n=Math.max(1,parseInt(val('n'))||1),pd=Math.min(n,Math.max(0,parseInt(val('pd'))||0)),s=val('s'),me=val('m');if(!val('d')||!s){msg='Informe a descrição e o mês da primeira parcela.';return render()}
 const base=Math.floor(v/n),rem=v-base*n;
 S.purchases.push({id:uid(),desc:val('d'),total:v,method:me,inPix:me!=='cartao'&&$('x').checked,cat:val('c'),type:val('t'),buy:val('b'),acc:S.accounts[0].id,parcels:[...Array(n)].map((_,i)=>{const pd_=i<pd||(me!=='cartao'&&n===1);return{m:addM(s,i),v:base+(i<rem?1:0),paid:pd_,paidAt:pd_?addM(s,i):''}})});mon=s}
-msg='';tab=mode==='compra'||mode==='fixa'?'mes':'home';save()}};
+msg='';DR={};try{localStorage.removeItem('dr')}catch(e){}tab=mode==='compra'||mode==='fixa'?'mes':'home';save()}};
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&A[t.dataset.a]){try{A[t.dataset.a](t.dataset)}catch(err){st('Erro no app: '+(err&&err.message),1)}}});
 addEventListener('error',e=>st('Erro no app: '+e.message,1));addEventListener('unhandledrejection',e=>st('Erro: '+(e.reason&&(e.reason.message||e.reason.code)||'desconhecido'),1));
 let sb=null,uidv=null;
 const authV=()=>'<div class="card"><b>Entrar</b><label>E-mail</label><input id="em" type="email" autocomplete="username"><label>Senha</label><input id="pw" type="password" autocomplete="current-password"><p><button class="pri" data-a="login">Entrar</button> <button data-a="signup">Criar conta</button></p><p class="mu">Para criar conta, use um e-mail e uma senha de pelo menos 6 caracteres.</p></div>';
-const ldS=async()=>{const r=await sb.from('app_state').select('data').eq('user_id',uidv).maybeSingle();if(r.error)throw r.error;const d=(r.data&&r.data.data)||{};if(S&&(d.v||0)<(S.v||0))return;S=Object.assign(def(),JSON.parse(JSON.stringify(d)));render()};
+const ldS=async()=>{const r=await sb.from('app_state').select('data').eq('user_id',uidv).maybeSingle();if(r.error)throw r.error;const d=(r.data&&r.data.data)||{};if(S&&(d.v||0)<=(S.v||0))return;S=Object.assign(def(),JSON.parse(JSON.stringify(d)));render()};
 async function start(id){uidv=id;ref={set:async d=>{const r=await sb.from('app_state').upsert({user_id:uidv,data:d,updated_at:new Date().toISOString()});if(r.error)throw r.error}};
 try{await ldS()}catch(e){$('app').innerHTML='<p class="c mu">Não consegui carregar os dados: '+esc(e.message||'erro')+'</p>';return}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)ldS().catch(()=>{})})}
